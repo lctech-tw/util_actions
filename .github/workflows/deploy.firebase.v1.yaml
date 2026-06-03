@@ -45,17 +45,17 @@ jobs:
 
       - name: GitHub App auth
         id: app_auth
-        uses: lctech-tw/util_actions/.github/actions/github-app-auth@main
+        uses: lctech-tw/util_actions/.github/actions/auth-github-app@main
         with:
           gh_app_credentials_token: ${{ secrets.GH_APP_CREDENTIALS_TOKEN }}
 
       - name: NPM registry auth
-        uses: lctech-tw/util_actions/.github/actions/npm-registry-auth@main
+        uses: lctech-tw/util_actions/.github/actions/auth-npm@main
         with:
           token: ${{ steps.app_auth.outputs.token }}
 
       - name: Set up pnpm and Node.js
-        uses: lctech-tw/util_actions/.github/actions/pnpm-node-setup@main
+        uses: lctech-tw/util_actions/.github/actions/setup-node@main
         with:
           use_pnpm: ${{ inputs.USE_PNPM && 'true' || 'false' }}
 

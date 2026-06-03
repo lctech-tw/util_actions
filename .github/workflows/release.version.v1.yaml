@@ -39,7 +39,7 @@ jobs:
           ref: ${{ inputs.RELEASE_BRANCH }}
 
       - name: GitHub App auth
-        uses: lctech-tw/util_actions/.github/actions/github-app-auth@main
+        uses: lctech-tw/util_actions/.github/actions/auth-github-app@main
         with:
           gh_app_credentials_token: ${{ secrets.GH_APP_CREDENTIALS_TOKEN }}
 
@@ -60,13 +60,13 @@ jobs:
       - name: Bump version
         if: steps.check-package.outputs.has_package == 'true'
         id: version
-        uses: lctech-tw/util_actions/.github/actions/version-bump@main
+        uses: lctech-tw/util_actions/.github/actions/bump-version@main
         with:
           version_type: ${{ inputs.VERSION_TYPE }}
 
       - name: Generate CHANGELOG
         if: inputs.UPDATE_CHANGELOG && steps.check-package.outputs.has_package == 'true'
-        uses: lctech-tw/util_actions/.github/actions/changelog-gen@main
+        uses: lctech-tw/util_actions/.github/actions/gen-changelog@main
         with:
           version: ${{ steps.version.outputs.new_version }}
 

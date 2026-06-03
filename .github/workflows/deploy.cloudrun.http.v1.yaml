@@ -68,7 +68,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Authenticate to Google Cloud
-        uses: lctech-tw/util_actions/.github/actions/gcp-docker-auth@main
+        uses: lctech-tw/util_actions/.github/actions/auth-gcp@main
         with:
           gcp_sa_key: ${{ secrets.GCP_SA_KEY_GITHUB_CI }}
 

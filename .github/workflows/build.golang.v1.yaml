@@ -57,12 +57,12 @@ jobs:
           fetch-depth: 1
 
       - name: GitHub App auth
-        uses: lctech-tw/util_actions/.github/actions/github-app-auth@main
+        uses: lctech-tw/util_actions/.github/actions/auth-github-app@main
         with:
           gh_app_credentials_token: ${{ secrets.GH_APP_CREDENTIALS_TOKEN }}
 
       - name: Authenticate to Google Cloud and Docker
-        uses: lctech-tw/util_actions/.github/actions/gcp-docker-auth@main
+        uses: lctech-tw/util_actions/.github/actions/auth-gcp@main
         with:
           gcp_sa_key: ${{ secrets.GCP_SA_KEY_GITHUB_CI }}
           docker_registry_host: ${{ inputs.APP_DOCKER_REPOSITORIES }}
@@ -80,7 +80,7 @@ jobs:
           go mod tidy && go build .
 
       - name: Build and push Docker image
-        uses: lctech-tw/util_actions/.github/actions/docker-build-push@main
+        uses: lctech-tw/util_actions/.github/actions/build-docker@main
         with:
           app_name: ${{ inputs.APP_NAME }}
           app_docker_repositories: ${{ inputs.APP_DOCKER_REPOSITORIES }}

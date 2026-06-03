@@ -40,7 +40,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: GitHub App auth
-        uses: lctech-tw/util_actions/.github/actions/github-app-auth@main
+        uses: lctech-tw/util_actions/.github/actions/auth-github-app@main
         with:
           gh_app_credentials_token: ${{ secrets.GH_APP_CREDENTIALS_TOKEN }}
 
@@ -50,7 +50,7 @@ jobs:
           git config --local user.name "github-actions[bot]"
 
       - name: Bump version
-        uses: lctech-tw/util_actions/.github/actions/version-bump@main
+        uses: lctech-tw/util_actions/.github/actions/bump-version@main
         id: version
 
       - name: Generate Protobuf Code

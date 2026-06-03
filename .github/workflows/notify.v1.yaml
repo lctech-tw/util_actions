@@ -54,7 +54,7 @@ jobs:
 
       - name: Send Slack notification
         if: always()
-        uses: lctech-tw/util_actions/.github/actions/slack-notify@main
+        uses: lctech-tw/util_actions/.github/actions/notify-slack@main
         with:
           ci_status: ${{ inputs.CI_STATUS }}
           slack_url: ${{ steps.slack.outputs.slack_url }}

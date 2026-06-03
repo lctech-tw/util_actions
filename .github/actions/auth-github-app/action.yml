@@ -9,6 +9,10 @@ inputs:
     description: 要設定 git URL 重寫的 GitHub 組織名稱
     required: false
     default: lctech-tw
+  extra_org:
+    description: 額外要設定 git URL 重寫的 GitHub 組織名稱（例如 lctech-lucy）
+    required: false
+    default: ""
 
 outputs:
   token:
@@ -33,5 +37,9 @@ runs:
       env:
         TOKEN: ${{ steps.auth.outputs.token }}
         ORG: ${{ inputs.org }}
+        EXTRA_ORG: ${{ inputs.extra_org }}
       run: |
         git config --global url."https://oauth2:${TOKEN}@github.com/${ORG}".insteadOf "https://github.com/${ORG}"
+        if [[ -n "$EXTRA_ORG" ]]; then
+          git config --global url."https://oauth2:${TOKEN}@github.com/${EXTRA_ORG}".insteadOf "https://github.com/${EXTRA_ORG}"
+        fi
