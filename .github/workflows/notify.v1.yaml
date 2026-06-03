@@ -1,0 +1,69 @@
+name: notify.v1
+on:
+  workflow_call:
+    inputs:
+      CI_STATUS:
+        description: "Status of CI — success | skipped | cancelled | failure"
+        required: true
+        type: string
+      GROUP:
+        default: "jkf"
+        description: "Slack group name — jkf | avplus | rdc02 | jvid | rdc03 | jkface | rdc04 | alola | skip"
+        required: false
+        type: string
+      TAG_USER:
+        default: ""
+        description: "強制複寫 TAG 對象（Slack user ID）"
+        required: false
+        type: string
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    if: inputs.GROUP != 'skip'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Resolve git info
+        id: git
+        run: |
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            BRANCH_NAME="${{ github.head_ref }}"
+            git fetch origin "${{ github.head_ref }}" && git checkout "${{ github.head_ref }}" --
+            GITMSG=$(git log --format=%B -n 1 "${{ github.event.pull_request.head.sha }}")
+          else
+            BRANCH_NAME="${{ github.ref_name }}"
+            GITMSG=$(git log -1 --pretty=format:"%s")
+          fi
+          GITMSG=$(echo "${GITMSG:-N/A}" | tr -d '\r' | sed 's/^* //g')
+          echo "branch_name=$BRANCH_NAME" >> "$GITHUB_OUTPUT"
+          echo "commit_message<<EOF" >> "$GITHUB_OUTPUT"
+          echo "$GITMSG" >> "$GITHUB_OUTPUT"
+          echo "EOF" >> "$GITHUB_OUTPUT"
+
+      - name: Resolve Slack URL for group
+        id: slack
+        run: |
+          case "${{ inputs.GROUP }}" in
+            avplus|rdc02) echo "slack_url=${{ vars.NOTIFY_SLACK_URL_RDC02 }}" >> "$GITHUB_OUTPUT" ;;
+            jvid|rdc03)   echo "slack_url=${{ vars.NOTIFY_SLACK_URL_RDC03 }}" >> "$GITHUB_OUTPUT" ;;
+            jkface|rdc04) echo "slack_url=${{ vars.NOTIFY_SLACK_URL_RDC04 }}" >> "$GITHUB_OUTPUT" ;;
+            alola)         echo "slack_url=${{ vars.NOTIFY_SLACK_URL_ALOLA }}" >> "$GITHUB_OUTPUT" ;;
+            *)             echo "slack_url=${{ vars.NOTIFY_SLACK_URL_DEFAULT }}" >> "$GITHUB_OUTPUT" ;;
+          esac
+
+      - name: Send Slack notification
+        if: always()
+        uses: lctech-tw/util_actions/.github/actions/slack-notify@main
+        with:
+          ci_status: ${{ inputs.CI_STATUS }}
+          slack_url: ${{ steps.slack.outputs.slack_url }}
+          group: ${{ inputs.GROUP }}
+          tag_user: ${{ inputs.TAG_USER }}
+          actor: ${{ github.actor }}
+          repository: ${{ github.repository }}
+          workflow: ${{ github.workflow }}
+          run_number: ${{ github.run_number }}
+          event_name: ${{ github.event_name }}
+          branch_name: ${{ steps.git.outputs.branch_name }}
+          commit_message: ${{ steps.git.outputs.commit_message }}

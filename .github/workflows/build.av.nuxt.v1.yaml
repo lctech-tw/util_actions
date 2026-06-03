@@ -1,0 +1,85 @@
+name: build.av.nuxt.v1
+on:
+  workflow_call:
+    inputs:
+      APP_NAME:
+        description: "App name"
+        required: true
+        type: string
+      APP_DOCKER_REPOSITORIES:
+        description: "Docker repositories name"
+        required: true
+        type: string
+      GCP_PROJECT:
+        description: "GCP project"
+        required: true
+        type: string
+      ZMODE:
+        description: "Mode name [dev, prod, ...]"
+        required: false
+        type: string
+        default: dev
+      NODE_RUN_SCRIPT:
+        description: "Nodejs run script"
+        required: false
+        type: string
+        default: "build"
+      DOCKERFILE_PATH:
+        description: "Path to Dockerfile"
+        required: false
+        type: string
+        default: ".github/docker/Dockerfile"
+    secrets:
+      GH_APP_CREDENTIALS_TOKEN:
+        required: true
+      GCP_SA_KEY_GITHUB_CI:
+        required: true
+      # Deprecated: use GCP_SA_KEY_GITHUB_CI instead
+      GCP_SA_KEY_GITHUB_CI_JSON:
+        required: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: GitHub App auth
+        id: app_auth
+        uses: lctech-tw/util_actions/.github/actions/github-app-auth@main
+        with:
+          gh_app_credentials_token: ${{ secrets.GH_APP_CREDENTIALS_TOKEN }}
+
+      - name: Configure git auth for lctech-lucy org
+        run: git config --global url."https://oauth2:${TOKEN}@github.com/lctech-lucy".insteadOf "https://github.com/lctech-lucy"
+        env:
+          TOKEN: ${{ steps.app_auth.outputs.token }}
+
+      - name: NPM registry auth (lctech-tw + lctech-lucy)
+        uses: lctech-tw/util_actions/.github/actions/npm-registry-auth@main
+        with:
+          token: ${{ steps.app_auth.outputs.token }}
+          extra_org: lctech-lucy
+
+      - name: Authenticate to Google Cloud and Docker
+        uses: lctech-tw/util_actions/.github/actions/gcp-docker-auth@main
+        with:
+          gcp_sa_key: ${{ secrets.GCP_SA_KEY_GITHUB_CI || secrets.GCP_SA_KEY_GITHUB_CI_JSON }}
+          docker_registry_host: ${{ inputs.APP_DOCKER_REPOSITORIES }}
+
+      - name: Set up pnpm and Node.js
+        uses: lctech-tw/util_actions/.github/actions/pnpm-node-setup@main
+
+      - name: Build
+        run: |
+          pnpm i
+          rm -rf ~/.netrc .npmrc
+          cp .env.${{ inputs.ZMODE }} .env
+          pnpm run ${{ inputs.NODE_RUN_SCRIPT }}
+
+      - name: Build and push Docker image
+        uses: lctech-tw/util_actions/.github/actions/docker-build-push@main
+        with:
+          app_name: ${{ inputs.APP_NAME }}
+          app_docker_repositories: ${{ inputs.APP_DOCKER_REPOSITORIES }}
+          zmode: ${{ inputs.ZMODE }}
+          dockerfile_path: ${{ inputs.DOCKERFILE_PATH }}

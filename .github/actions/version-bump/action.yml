@@ -1,0 +1,64 @@
+name: Version Bump
+description: 升級 package.json 版本（patch/minor/major 或日期格式）並從 git remote 更新套件名稱
+
+inputs:
+  version_type:
+    description: 版本升級策略 — patch | minor | major | date
+    required: false
+    default: patch
+
+outputs:
+  new_version:
+    description: 升級後的版本字串（不含 v 前綴）
+    value: ${{ steps.bump.outputs.new_version }}
+
+runs:
+  using: composite
+  steps:
+    - name: Bump version
+      id: bump
+      shell: bash
+      env:
+        VERSION_TYPE: ${{ inputs.version_type }}
+      run: |
+        if [ ! -f ./package.json ]; then
+          echo "[Error] package.json not found" >&2
+          exit 1
+        fi
+
+        # Rename package to match git remote (org/repo)
+        GIT_URL=$(git config --get remote.origin.url)
+        if [[ -n "$GIT_URL" ]]; then
+          PKG_NAME=$(echo "$GIT_URL" | sed 's/.*\/\([^ ]*\/[^.]*\).*/\1/')
+          jq '.name="@'"$PKG_NAME"'"' package.json > tmp-package.json && mv tmp-package.json package.json
+        fi
+
+        VERSION_OLD=$(jq -r '.version' package.json)
+
+        case "$VERSION_TYPE" in
+          date)
+            VERSION_NEW="0.0.$(TZ=Asia/Taipei date +%Y%m%d)"
+            ;;
+          major)
+            MAJOR=$(echo "$VERSION_OLD" | cut -d. -f1)
+            VERSION_NEW="$((MAJOR + 1)).0.0"
+            ;;
+          minor)
+            MAJOR=$(echo "$VERSION_OLD" | cut -d. -f1)
+            MINOR=$(echo "$VERSION_OLD" | cut -d. -f2)
+            VERSION_NEW="${MAJOR}.$((MINOR + 1)).0"
+            ;;
+          *)
+            MAJOR=$(echo "$VERSION_OLD" | cut -d. -f1)
+            MINOR=$(echo "$VERSION_OLD" | cut -d. -f2)
+            PATCH=$(echo "$VERSION_OLD" | cut -d. -f3)
+            VERSION_NEW="${MAJOR}.${MINOR}.$((PATCH + 1))"
+            ;;
+        esac
+
+        jq ".version=\"$VERSION_NEW\"" package.json > tmp-package.json && mv tmp-package.json package.json
+        echo "new_version=$VERSION_NEW" >> "$GITHUB_OUTPUT"
+
+        if [[ -n "$GITHUB_ENV" ]]; then
+          echo "TAG_VERSION=v${VERSION_NEW}" >> "$GITHUB_ENV"
+        fi

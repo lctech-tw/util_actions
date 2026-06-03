@@ -1,0 +1,94 @@
+name: Changelog Generator
+description: 從 git log 生成 CHANGELOG.md，依 feat/fix/refact/other 分類
+
+inputs:
+  version:
+    description: 要加在 CHANGELOG.md 開頭的版本號
+    required: true
+  package_name:
+    description: CHANGELOG 標題用的套件名稱（預設從 git remote repo 名稱取得）
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Generate CHANGELOG.md
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        PKG_NAME_INPUT: ${{ inputs.package_name }}
+      run: |
+        # Resolve package name
+        if [[ -n "$PKG_NAME_INPUT" ]]; then
+          PKG_NAME="$PKG_NAME_INPUT"
+        elif [[ -f package.json ]]; then
+          PKG_NAME=$(jq -r '.name // empty' package.json)
+        fi
+        if [[ -z "$PKG_NAME" ]]; then
+          GIT_URL=$(git config --get remote.origin.url)
+          PKG_NAME=$(echo "$GIT_URL" | sed 's/.*\/\([^ ]*\/[^.]*\).*/\1/')
+        fi
+
+        FILE_NAME="CHANGELOG.md"
+        rm -f "$FILE_NAME"
+        echo -e "# @${PKG_NAME} Changelog\n" >> "$FILE_NAME"
+
+        # Prepend version header
+        TODAY=$(date +"%Y-%m-%d")
+        echo -e "## v${VERSION} - ${TODAY}\n" >> "$FILE_NAME"
+
+        # Parse git log into categorised sections
+        IFS=$'\n'
+        commitMessageList=$(git log --date=format:'%Y-%m-%d' --pretty=format:'%cd%n%s')
+
+        declare -a feat fix refact other
+        featIndex=0; fixIndex=0; refactIndex=0; otherIndex=0
+        curDate=""
+        index=0
+
+        flush_section() {
+          local label="$1"
+          local -n arr="$2"
+          local count=${#arr[@]}
+          if (( count > 0 )); then
+            echo -e "### ${label}\n" >> "$FILE_NAME"
+            for item in "${arr[@]}"; do
+              echo "- ${item}" >> "$FILE_NAME"
+            done
+            echo >> "$FILE_NAME"
+          fi
+          arr=()
+        }
+
+        flush_date() {
+          flush_section "feat"   feat
+          flush_section "refact" refact
+          flush_section "fix"    fix
+          flush_section "other"  other
+          featIndex=0; fixIndex=0; refactIndex=0; otherIndex=0
+        }
+
+        for line in $commitMessageList; do
+          if (( index % 2 == 0 )); then
+            # date line
+            if [[ "$curDate" != "$line" ]]; then
+              flush_date
+              curDate="$line"
+              echo -e "## ${curDate}\n" >> "$FILE_NAME"
+            fi
+          else
+            # commit message line
+            if [[ "$line" == feat* ]]; then
+              feat[featIndex]="$line"; ((featIndex++))
+            elif [[ "$line" == fix* ]]; then
+              fix[fixIndex]="$line"; ((fixIndex++))
+            elif [[ "$line" == refact* ]]; then
+              refact[refactIndex]="$line"; ((refactIndex++))
+            else
+              other[otherIndex]="$line"; ((otherIndex++))
+            fi
+          fi
+          ((index++))
+        done
+        flush_date

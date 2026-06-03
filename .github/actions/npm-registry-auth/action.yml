@@ -1,0 +1,28 @@
+name: NPM Registry Auth
+description: 設定 .npmrc 以存取 GitHub Package Registry（lctech-tw scope）
+
+inputs:
+  token:
+    description: npm 認證 Token（GITHUB_TOKEN 或 GitHub App Token）
+    required: true
+  extra_org:
+    description: 額外要註冊的 GitHub 組織 scope（例如 lctech-lucy）
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Configure .npmrc
+      shell: bash
+      env:
+        NPM_TOKEN: ${{ inputs.token }}
+        EXTRA_ORG: ${{ inputs.extra_org }}
+      run: |
+        rm -f .npmrc
+        echo "//npm.pkg.github.com/:_authToken=${NPM_TOKEN}" >> .npmrc
+        echo "@lctech-tw:registry=https://npm.pkg.github.com/" >> .npmrc
+        if [[ -n "$EXTRA_ORG" ]]; then
+          echo "@${EXTRA_ORG}:registry=https://npm.pkg.github.com/" >> .npmrc
+          echo "machine github.com login lctech-bot password ${NPM_TOKEN}" >> ~/.netrc
+        fi

@@ -1,0 +1,39 @@
+name: pnpm and Node.js Setup
+description: 安裝 pnpm 並設定支援 .nvmrc 的 Node.js 環境
+
+inputs:
+  use_pnpm:
+    description: 是否安裝 pnpm
+    required: false
+    default: "true"
+  pnpm_version:
+    description: 要安裝的 pnpm 版本
+    required: false
+    default: "latest"
+  node_version:
+    description: 明確指定的 Node.js 版本（設定後會覆蓋 .nvmrc）
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Set up pnpm
+      if: inputs.use_pnpm == 'true'
+      uses: pnpm/action-setup@v2
+      with:
+        version: ${{ inputs.pnpm_version }}
+
+    - name: Set up Node.js (with .nvmrc)
+      if: inputs.node_version == ''
+      uses: actions/setup-node@v4
+      with:
+        node-version-file: ".nvmrc"
+        cache: ${{ inputs.use_pnpm == 'true' && 'pnpm' || 'npm' }}
+
+    - name: Set up Node.js (explicit version)
+      if: inputs.node_version != ''
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ inputs.node_version }}
+        cache: ${{ inputs.use_pnpm == 'true' && 'pnpm' || 'npm' }}

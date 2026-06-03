@@ -1,0 +1,30 @@
+name: GCP and Docker Auth
+description: 認證 Google Cloud 並設定指定 GCP registry 的 Docker 認證
+
+inputs:
+  gcp_sa_key:
+    description: GCP 服務帳戶 JSON 金鑰（對應 GCP_SA_KEY_GITHUB_CI secret）
+    required: true
+  docker_registry_host:
+    description: 要設定的 Docker registry host（例如 asia-docker.pkg.dev），未設定時套用預設 gcr.io
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Authenticate to Google Cloud
+      uses: google-github-actions/auth@v2
+      with:
+        credentials_json: ${{ inputs.gcp_sa_key }}
+
+    - name: Configure Docker authentication
+      shell: bash
+      env:
+        REGISTRY_HOST: ${{ inputs.docker_registry_host }}
+      run: |
+        if [[ -n "$REGISTRY_HOST" ]]; then
+          gcloud auth configure-docker "$REGISTRY_HOST" --quiet
+        else
+          gcloud auth configure-docker --quiet
+        fi

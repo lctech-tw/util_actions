@@ -1,0 +1,159 @@
+name: Slack Notify
+description: 發送 Slack CI 通知，含 GitHub→Slack 使用者映射（取代 notify_slack.sh + nametable.sh）
+
+inputs:
+  ci_status:
+    description: CI 結果 — success | failure | cancelled | skipped
+    required: true
+  slack_url:
+    description: 目標頻道的 Slack Webhook URL
+    required: true
+  group:
+    description: 用於選擇 icon 與 error_user 的團隊群組名稱（jkf/avplus/rdc02/jvid/rdc03/jkface/rdc04/alola）
+    required: false
+    default: jkf
+  tag_user:
+    description: 強制指定要 tag 的 Slack 使用者 ID（設定後跳過自動查詢）
+    required: false
+    default: ""
+  actor:
+    description: GitHub actor 使用者名稱（github.actor）
+    required: false
+    default: ${{ github.actor }}
+  repository:
+    description: GitHub repository（github.repository）
+    required: false
+    default: ${{ github.repository }}
+  workflow:
+    description: GitHub workflow 名稱（github.workflow）
+    required: false
+    default: ${{ github.workflow }}
+  run_number:
+    description: GitHub 執行編號（github.run_number）
+    required: false
+    default: ${{ github.run_number }}
+  event_name:
+    description: GitHub 事件名稱（github.event_name）
+    required: false
+    default: ${{ github.event_name }}
+  branch_name:
+    description: 分支名稱（PR 時為 github.head_ref，其他為 github.ref_name）
+    required: false
+    default: ""
+  commit_message:
+    description: 要顯示在通知中的 commit 訊息
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Send Slack notification
+      if: inputs.ci_status != 'cancelled'
+      shell: bash
+      env:
+        SLACK_URL: ${{ inputs.slack_url }}
+        CI_STATUS: ${{ inputs.ci_status }}
+        GROUP: ${{ inputs.group }}
+        TAG_USER: ${{ inputs.tag_user }}
+        ACTOR: ${{ inputs.actor }}
+        REPOSITORY: ${{ inputs.repository }}
+        WORKFLOW: ${{ inputs.workflow }}
+        RUN_NUMBER: ${{ inputs.run_number }}
+        EVENT_NAME: ${{ inputs.event_name }}
+        BRANCH_NAME: ${{ inputs.branch_name }}
+        COMMIT_MESSAGE: ${{ inputs.commit_message }}
+      run: |
+        echo "::add-mask::$SLACK_URL"
+
+        # Resolve GitHub actor → Slack user ID (inlined from nametable.sh)
+        resolve_slack_user() {
+          local name="$1"
+          case "$name" in
+            lctech-andychuang)  echo "U083FFBLPPE" ;;
+            lctech-bang)        echo "U0ARECB56T0" ;;
+            lctech-york)        echo "U098UHVUAQ3" ;;
+            lctech-tree)        echo "U07UBRMAPK7" ;;
+            lctech-kin)         echo "U06AJTT83QS" ;;
+            lctech-adam)        echo "U06T71UMKTL" ;;
+            lctech-LeoLioa)     echo "U0642V9DDMX" ;;
+            lctech-stark)       echo "U069A9CHNTY" ;;
+            lctech-sid)         echo "U07A8E61S4E" ;;
+            lctech-Eddy)        echo "U03AGHT28BZ" ;;
+            lctech-erin)        echo "U03AX65UFH8" ;;
+            lctech-Arthur)      echo "U03E4MY00MD" ;;
+            lctech-benwu)       echo "U07EFPM9LQ2" ;;
+            lctech-Leo)         echo "U03AGHT74KZ" ;;
+            lctech-mg)          echo "U09J6LCK0MB" ;;
+            lctech-ray)         echo "U02B281CRDL" ;;
+            lctech-hikari)      echo "U034M2BB5QF" ;;
+            lctech-kai)         echo "U02DZMGTKJS" ;;
+            lctech-borg)        echo "U03UEUXRMLM" ;;
+            lctech-aren)        echo "U035E8FNFUH" ;;
+            lctech-jay-hsieh)   echo "U09KARWQQHY" ;;
+            lctech-kahn)        echo "U052TP95E7K" ;;
+            allisonkuooo)       echo "U9GLLPYHY" ;;
+            Jacky-lctech)       echo "U03JC9FEXLK" ;;
+            irir)               echo "U2BCVHVLG" ;;
+            Ninja|Jenkins)      echo "jenkins" ;;
+            james-lin00)        echo "U2JRDGCUT" ;;
+            lct-ponywu)         echo "ponywu" ;;
+            sheepLctech)        echo "sheep" ;;
+            benbenyo)           echo "U023H76SW2X" ;;
+            freddie9527)        echo "UCKQWSCQ3" ;;
+            lctech-zeki)        echo "zeki" ;;
+            *)
+              # strip lctech- prefix or -lctech suffix as fallback
+              local stripped="${name#lctech-}"
+              stripped="${stripped%-lctech}"
+              echo "$stripped"
+              ;;
+          esac
+        }
+
+        # Resolve author
+        if [[ -n "$TAG_USER" ]]; then
+          AUTHOR_NAME="$TAG_USER"
+        else
+          AUTHOR_NAME=$(resolve_slack_user "$ACTOR")
+        fi
+
+        # Group → icon + error_user
+        case "$GROUP" in
+          avplus|rdc02)
+            ICON=":github:"
+            ERROR_USER="freddie9527"
+            ;;
+          jvid|rdc03)
+            ICON=":jvid-rd:"
+            ERROR_USER=""
+            ;;
+          jkface|rdc04)
+            ICON=":hehe:"
+            ERROR_USER="ray"
+            ;;
+          alola)
+            ICON=":pokemon-e:"
+            ERROR_USER=""
+            ;;
+          *)
+            ICON=":github:"
+            ERROR_USER="zeki"
+            ;;
+        esac
+
+        GITMSG="${COMMIT_MESSAGE:-N/A}"
+        BRANCH="${BRANCH_NAME}"
+
+        case "$CI_STATUS" in
+          success)
+            curl -s -X POST -H 'Content-type: application/json' \
+              --data "{\"attachments\":[{\"color\":\"#36a64f\",\"pretext\":\"[ GitHub Actions ] :approved: \\n ${EVENT_NAME} / ${BRANCH} / ${WORKFLOW} / ${RUN_NUMBER} / <@${AUTHOR_NAME}>\",\"author_name\":\"${ICON} ${ACTOR}\",\"title\":\"✅ ${REPOSITORY}\",\"title_link\":\"https://github.com/${REPOSITORY}\",\"text\":\"💬 ${GITMSG}\"}]}" \
+              "$SLACK_URL"
+            ;;
+          failure|skipped)
+            curl -s -X POST -H 'Content-type: application/json' \
+              --data "{\"attachments\":[{\"color\":\"#EA0000\",\"pretext\":\"[ GitHub Actions ] :github-changes-requested: \\n ${EVENT_NAME} / ${BRANCH} / ${WORKFLOW} / ${RUN_NUMBER} / <@${AUTHOR_NAME}> / <@${ERROR_USER}>\",\"author_name\":\":rdrr_pa: ${ACTOR}\",\"title\":\"⚠️ ${REPOSITORY}\",\"title_link\":\"https://github.com/${REPOSITORY}\",\"text\":\"💬 ${GITMSG}\"}]}" \
+              "$SLACK_URL"
+            ;;
+        esac

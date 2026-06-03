@@ -1,0 +1,128 @@
+name: compile.v1
+on:
+  workflow_call:
+    inputs:
+      stable-mode:
+        description: "Optional: markdown format"
+        default: "true"
+        type: string
+      compile-mode:
+        description: "Optional: compile mode"
+        default: "neo"
+        type: string
+      buf-build:
+        description: "Optional: buf build"
+        default: "false"
+        type: string
+      buf-format:
+        description: "Optional: buf format"
+        default: "false"
+        type: string
+      buf-lint:
+        description: "Optional: buf lint"
+        default: "false"
+        type: string
+      buf-breaking:
+        description: "Optional: buf breaking"
+        default: "false"
+        type: string
+    secrets:
+      GH_APP_CREDENTIALS_TOKEN:
+        required: true
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: GitHub App auth
+        uses: lctech-tw/util_actions/.github/actions/github-app-auth@main
+        with:
+          gh_app_credentials_token: ${{ secrets.GH_APP_CREDENTIALS_TOKEN }}
+
+      - name: Configure git identity
+        run: |
+          git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+
+      - name: Bump version
+        uses: lctech-tw/util_actions/.github/actions/version-bump@main
+        id: version
+
+      - name: Generate Protobuf Code
+        uses: lctech-tw/protobuf-codegen-action@main
+        with:
+          version: ${{ steps.version.outputs.new_version }}
+          stable-mode: ${{ inputs.stable-mode }}
+          compile-mode: ${{ inputs.compile-mode }}
+
+      - name: Run Buf operations
+        uses: bufbuild/buf-action@v0
+        if: inputs.buf-build != 'false'
+        with:
+          format: ${{ inputs.buf-format }}
+          lint: ${{ inputs.buf-lint }}
+          breaking: ${{ inputs.buf-breaking }}
+
+      - name: Check go.mod
+        run: |
+          if [ ! -f go.mod ]; then
+            echo "Creating go.mod"
+            go mod init github.com/"$GITHUB_REPOSITORY"
+          fi
+
+      - name: Authenticate with GitHub Package Registry
+        run: |
+          echo "//npm.pkg.github.com:_authToken=${{ secrets.GITHUB_TOKEN }}" >> .npmrc
+          echo "//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }}" >> .npmrc
+          echo "@$GITHUB_REPOSITORY_OWNER=https://npm.pkg.github.com/$GITHUB_REPOSITORY_OWNER" >> .npmrc
+
+      - name: Reset .npmignore
+        run: |
+          cat <<EOL >| .npmignore
+          .npmrc
+          .gitignore
+          /doc
+          /src
+          /.github
+          /dist/csharp
+          /dist/go
+          /dist/php
+          /dist/python
+          /dist/ruby
+          /dist/swift
+          /dist/docs
+          gha-creds-*.json
+          go.mod
+          makefile
+          package-lock.json
+          pnpm-lock.yaml
+          *.md
+          EOL
+
+      - name: Install and publish NPM package
+        run: |
+          rm -f package-lock.json
+          npm install
+          npm publish
+          rm -f .npmrc
+
+      - name: Setup .gitignore
+        run: |
+          cat <<EOF >| .gitignore
+          .npmrc
+          package-lock.json
+          .idea
+          .DS_Store
+          gha-creds-*.json
+          EOF
+
+      - name: Auto commit changes
+        uses: lctech-tw/git-auto-commit-action@v5
+        with:
+          tagging_message: "v${{ steps.version.outputs.new_version }}"
+          commit_message: "Auto-Compile - ${{ github.event.head_commit.message }}"

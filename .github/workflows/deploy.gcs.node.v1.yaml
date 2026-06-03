@@ -1,0 +1,75 @@
+name: deploy.gcs.node.v1
+on:
+  workflow_call:
+    inputs:
+      APP_NAME:
+        description: "App name"
+        required: true
+        type: string
+      GCS_BUCKET:
+        description: "GCS bucket name"
+        required: true
+        type: string
+      GCP_PROJECT:
+        description: "GCP project"
+        required: true
+        type: string
+      ZMODE:
+        description: "Mode name [dev, prod, ...]"
+        required: false
+        type: string
+        default: dev
+      NODE_BUILD_PATH:
+        description: "Build output path"
+        required: false
+        type: string
+        default: "./cmd/server"
+      NODE_ENV_FILE_PATH:
+        description: "Nodejs env config file path"
+        required: false
+        type: string
+        default: ".env"
+      NODE_RUN_SCRIPT:
+        description: "Nodejs run script"
+        required: false
+        type: string
+        default: "build"
+    secrets:
+      GH_APP_CREDENTIALS_TOKEN:
+        required: true
+      GCP_SA_KEY_GITHUB_CI:
+        required: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: GitHub App auth
+        uses: lctech-tw/util_actions/.github/actions/github-app-auth@main
+        with:
+          gh_app_credentials_token: ${{ secrets.GH_APP_CREDENTIALS_TOKEN }}
+
+      - name: Authenticate to Google Cloud
+        uses: lctech-tw/util_actions/.github/actions/gcp-docker-auth@main
+        with:
+          gcp_sa_key: ${{ secrets.GCP_SA_KEY_GITHUB_CI }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: "pnpm"
+
+      - name: Build
+        run: |
+          pnpm ci
+          rm -rf ~/.netrc .env
+          cp ${{ inputs.NODE_ENV_FILE_PATH }} .env
+          pnpm run ${{ inputs.NODE_RUN_SCRIPT }}
+
+      - name: Deploy to GCS
+        run: |
+          echo "Deploying to GCS..."
+          gsutil -m rsync -r . gs://${{ inputs.GCS_BUCKET }}/${{ inputs.APP_NAME }}/${{ inputs.ZMODE }}
+          echo "Deployment to GCS completed."

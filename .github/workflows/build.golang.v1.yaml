@@ -1,0 +1,91 @@
+name: build.golang.v1
+on:
+  workflow_call:
+    inputs:
+      APP_NAME:
+        description: "Application name"
+        required: true
+        type: string
+      APP_DOCKER_REPOSITORIES:
+        description: "Docker repository URL"
+        required: true
+        type: string
+      GCP_PROJECT:
+        description: "Google Cloud Platform project ID"
+        required: true
+        type: string
+      ZMODE:
+        description: "Mode name [dev, prod, ...]"
+        required: false
+        type: string
+        default: dev
+      GO_VERSION:
+        description: "Go version to use"
+        required: false
+        type: string
+        default: "1.23"
+      GO_BUILD_PATH:
+        description: "Path to the Go main package"
+        required: false
+        type: string
+        default: "./cmd/server"
+      SERVER_NAME:
+        description: "Server binary name in dockerfile"
+        required: false
+        type: string
+        default: "server"
+      DOCKERFILE_PATH:
+        description: "Path to Dockerfile"
+        required: false
+        type: string
+        default: ".github/docker/Dockerfile"
+    secrets:
+      GH_APP_CREDENTIALS_TOKEN:
+        required: true
+      GCP_SA_KEY_GITHUB_CI:
+        required: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: GitHub App auth
+        uses: lctech-tw/util_actions/.github/actions/github-app-auth@main
+        with:
+          gh_app_credentials_token: ${{ secrets.GH_APP_CREDENTIALS_TOKEN }}
+
+      - name: Authenticate to Google Cloud and Docker
+        uses: lctech-tw/util_actions/.github/actions/gcp-docker-auth@main
+        with:
+          gcp_sa_key: ${{ secrets.GCP_SA_KEY_GITHUB_CI }}
+          docker_registry_host: ${{ inputs.APP_DOCKER_REPOSITORIES }}
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ inputs.GO_VERSION }}
+          go-version-file: "./go.mod"
+          cache: true
+
+      - name: Build Go application
+        run: |
+          cd ${{ inputs.GO_BUILD_PATH }}
+          go mod tidy && go build .
+
+      - name: Build and push Docker image
+        uses: lctech-tw/util_actions/.github/actions/docker-build-push@main
+        with:
+          app_name: ${{ inputs.APP_NAME }}
+          app_docker_repositories: ${{ inputs.APP_DOCKER_REPOSITORIES }}
+          zmode: ${{ inputs.ZMODE }}
+          dockerfile_path: ${{ inputs.DOCKERFILE_PATH }}
+          build_args: |
+            SERVER_NAME=${{ inputs.SERVER_NAME }}
+            GITHUB_REF_NAME=${{ github.sha }}

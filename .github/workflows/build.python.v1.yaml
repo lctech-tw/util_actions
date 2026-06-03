@@ -1,0 +1,97 @@
+name: build.python.v1
+on:
+  workflow_call:
+    inputs:
+      APP_NAME:
+        description: "Application name"
+        required: true
+        type: string
+      APP_DOCKER_REPOSITORIES:
+        description: "Docker repository URL"
+        required: true
+        type: string
+      GCP_PROJECT:
+        description: "Google Cloud Platform project ID"
+        required: true
+        type: string
+      ZMODE:
+        description: "Mode name [dev, prod, ...]"
+        required: false
+        type: string
+        default: dev
+      PYTHON_VERSION:
+        description: "Python version to use"
+        required: false
+        type: string
+        default: "3.11"
+      REQUIREMENTS_FILE:
+        description: "Path to requirements file"
+        required: false
+        type: string
+        default: "requirements.txt"
+      DOCKERFILE_PATH:
+        description: "Path to Dockerfile"
+        required: false
+        type: string
+        default: ".github/docker/Dockerfile"
+    secrets:
+      GH_APP_CREDENTIALS_TOKEN:
+        required: true
+      GCP_SA_KEY_GITHUB_CI:
+        required: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: GitHub App auth
+        uses: lctech-tw/util_actions/.github/actions/github-app-auth@main
+        with:
+          gh_app_credentials_token: ${{ secrets.GH_APP_CREDENTIALS_TOKEN }}
+
+      - name: Authenticate to Google Cloud and Docker
+        uses: lctech-tw/util_actions/.github/actions/gcp-docker-auth@main
+        with:
+          gcp_sa_key: ${{ secrets.GCP_SA_KEY_GITHUB_CI }}
+          docker_registry_host: ${{ inputs.APP_DOCKER_REPOSITORIES }}
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.PYTHON_VERSION }}
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r ${{ inputs.REQUIREMENTS_FILE }}
+
+      - name: Run linting and tests
+        run: |
+          if [ -f "requirements-dev.txt" ]; then
+            pip install -r requirements-dev.txt
+          fi
+          if command -v flake8 &>/dev/null; then
+            flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
+          fi
+          if command -v pytest &>/dev/null; then
+            pytest
+          fi
+
+      - name: Build and push Docker image
+        uses: lctech-tw/util_actions/.github/actions/docker-build-push@main
+        with:
+          app_name: ${{ inputs.APP_NAME }}
+          app_docker_repositories: ${{ inputs.APP_DOCKER_REPOSITORIES }}
+          zmode: ${{ inputs.ZMODE }}
+          dockerfile_path: ${{ inputs.DOCKERFILE_PATH }}
+          build_args: |
+            PYTHON_VERSION=${{ inputs.PYTHON_VERSION }}
+            GITHUB_REF_NAME=${{ github.sha }}

@@ -1,0 +1,37 @@
+name: GitHub App Auth
+description: 取得 GitHub App 安裝 Token 並設定 git URL 重寫
+
+inputs:
+  gh_app_credentials_token:
+    description: GitHub App 憑證 Token（對應 GH_APP_CREDENTIALS_TOKEN secret）
+    required: true
+  org:
+    description: 要設定 git URL 重寫的 GitHub 組織名稱
+    required: false
+    default: lctech-tw
+
+outputs:
+  token:
+    description: GitHub App 安裝存取 Token
+    value: ${{ steps.auth.outputs.token }}
+
+runs:
+  using: composite
+  steps:
+    - name: Obtain token
+      id: auth
+      shell: bash
+      env:
+        GH_APP_CREDS: ${{ inputs.gh_app_credentials_token }}
+      run: |
+        TOKEN=$(npx obtain-github-app-installation-access-token ci "$GH_APP_CREDS")
+        echo "::add-mask::$TOKEN"
+        echo "token=$TOKEN" >> "$GITHUB_OUTPUT"
+
+    - name: Configure git URL rewrite
+      shell: bash
+      env:
+        TOKEN: ${{ steps.auth.outputs.token }}
+        ORG: ${{ inputs.org }}
+      run: |
+        git config --global url."https://oauth2:${TOKEN}@github.com/${ORG}".insteadOf "https://github.com/${ORG}"
