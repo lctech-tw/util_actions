@@ -40,20 +40,13 @@ jobs:
       GROUP: rdc02
 ```
 
-## Composite Actions (L1)
+## Pipelines (L3)
 
-> 詳細說明：[docs/composite-actions.md](docs/composite-actions.md)
+> 詳細說明與更多範本：[docs/pipelines.md](docs/pipelines.md)
 
-| Action            | 路徑                              | 用途                                     |
-|-------------------|-----------------------------------|------------------------------------------|
-| `auth-github-app` | `.github/actions/auth-github-app` | 取得 GitHub App Token，設定 git URL 重寫  |
-| `auth-npm`        | `.github/actions/auth-npm`        | 設定 `.npmrc`（GitHub Package Registry）   |
-| `auth-gcp`        | `.github/actions/auth-gcp`        | GCP 服務帳戶認證 + Docker registry 設定  |
-| `setup-node`      | `.github/actions/setup-node`      | 安裝 pnpm + Node.js（支援 `.nvmrc`）       |
-| `build-docker`    | `.github/actions/build-docker`    | 多平台 Docker 建置與推送（含標準標籤）     |
-| `notify-slack`    | `.github/actions/notify-slack`    | 發送 Slack CI 通知（含 GitHub→Slack 映射） |
-| `bump-version`    | `.github/actions/bump-version`    | 升級 `package.json` 版本號               |
-| `gen-changelog`   | `.github/actions/gen-changelog`   | 從 git log 生成 `CHANGELOG.md`           |
+| Pipeline               | 觸發條件     | 流程                              |
+|------------------------|--------------|-----------------------------------|
+| `auto.gke.golang.yaml` | push tag `*` | build → deploy（GKE）→ notify Slack |
 
 ## Reusable Workflows (L2)
 
@@ -95,6 +88,22 @@ jobs:
 | `release.version.v1.yaml` | 版本升級 + CHANGELOG + git tag + GitHub Release |
 | `notify.v1.yaml`          | Slack 通知（無需 GCP secret）                     |
 | `compile.v1.yaml`         | Protobuf 編譯 + 發布至 GitHub npm registry      |
+
+## Composite Actions (L1)
+
+> 詳細說明：[docs/composite-actions.md](docs/composite-actions.md)
+
+| Action            | 路徑                              | 用途                                     |
+|-------------------|-----------------------------------|------------------------------------------|
+| `auth-github-app` | `.github/actions/auth-github-app` | 取得 GitHub App Token，設定 git URL 重寫  |
+| `auth-npm`        | `.github/actions/auth-npm`        | 設定 `.npmrc`（GitHub Package Registry）   |
+| `auth-gcp`        | `.github/actions/auth-gcp`        | GCP 服務帳戶認證 + Docker registry 設定  |
+| `setup-node`      | `.github/actions/setup-node`      | 安裝 pnpm + Node.js（支援 `.nvmrc`）       |
+| `build-docker`    | `.github/actions/build-docker`    | 多平台 Docker 建置與推送（含標準標籤）     |
+| `notify-slack`    | `.github/actions/notify-slack`    | 發送 Slack CI 通知（含 GitHub→Slack 映射） |
+| `bump-version`    | `.github/actions/bump-version`    | 升級 `package.json` 版本號               |
+| `gen-changelog`   | `.github/actions/gen-changelog`   | 從 git log 生成 `CHANGELOG.md`           |
+
 
 ## 必要 Secrets / Variables
 
